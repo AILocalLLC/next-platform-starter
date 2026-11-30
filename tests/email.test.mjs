@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { alertEmailAddress, leadEmailSubject, sendLeadEmail } from '../lib/email.js';
+import { alertEmailAddress, alertEmailAddresses, leadEmailSubject, sendLeadEmail } from '../lib/email.js';
 
 test('only plain email addresses are accepted', () => {
     assert.equal(alertEmailAddress(' owner@example.com '), 'owner@example.com');
@@ -36,4 +36,12 @@ test('never throws, and skips when not set up', async () => {
     } finally { console.error = err; }
     assert.equal(await sendLeadEmail({ to: 'a@b.com', text: 'x' }, { env: {}, fetchImpl: boom }), 'not-configured');
     assert.equal(await sendLeadEmail({ to: '', text: 'x' }, { env: { RESEND_API_KEY: 'k' }, fetchImpl: boom }), 'no-address');
+});
+
+test('several alert addresses, separated by commas or semicolons', async () => {
+    assert.deepEqual(alertEmailAddresses('a@x.com, b@y.com; A@x.com, junk, '), ['a@x.com', 'b@y.com']);
+    assert.equal(alertEmailAddresses('1@a.co,2@a.co,3@a.co,4@a.co,5@a.co,6@a.co').length, 5);
+    let body;
+    await sendLeadEmail({ to: 'a@x.com, b@y.com', text: 'x' }, { env: { RESEND_API_KEY: 'k' }, fetchImpl: async (u, i) => { body = JSON.parse(i.body); return new Response('{}', { status: 200 }); } });
+    assert.deepEqual(body.to, ['a@x.com', 'b@y.com']);
 });
